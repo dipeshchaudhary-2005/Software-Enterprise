@@ -1,30 +1,5 @@
-/* ================================================================
-   BananaBrain — style.css
-   Design system: dark theme, glassmorphism, banana yellow accents
-
-   Structure:
-     1.  CSS Custom Properties (Design Tokens)
-     2.  Reset & Base
-     3.  Background Particles
-     4.  View Routing & Transitions
-     5.  Glass Card
-     6.  Buttons
-     7.  Auth View
-     8.  Menu View
-     9.  Game View
-    10.  Game Over View
-    11.  Leaderboard View
-    12.  Modal
-    13.  Animations & Keyframes
-    14.  Responsive
-   ================================================================ */
-
-
-/* ────────────────────────────────────────────────────────────
-   1. CSS CUSTOM PROPERTIES — Design Tokens
-   ──────────────────────────────────────────────────────────── */
 :root {
-    /* Colors */
+
     --bg-1:           #080818;
     --bg-2:           #0f0d28;
     --bg-3:           #18153a;
@@ -42,10 +17,8 @@
     --glass-border:   rgba(255, 255, 255, 0.09);
     --glass-hover:    rgba(255, 255, 255, 0.09);
 
-    /* Typography */
     --font:           'Outfit', sans-serif;
 
-    /* Spacing */
     --radius-xs:  6px;
     --radius-sm:  10px;
     --radius-md:  16px;
@@ -53,11 +26,9 @@
     --radius-xl:  32px;
     --radius-full:50px;
 
-    /* Shadows */
     --glow:       0 0 48px rgba(255, 215, 0, 0.12);
     --shadow-lg:  0 24px 64px rgba(0, 0, 0, 0.6);
 
-    /* Transitions */
     --ease:       cubic-bezier(0.4, 0, 0.2, 1);
     --transition: 0.28s var(--ease);
 }
@@ -83,10 +54,6 @@
     --shadow-lg: 0 24px 64px rgba(34, 42, 64, 0.14);
 }
 
-
-/* ────────────────────────────────────────────────────────────
-   2. RESET & BASE
-   ──────────────────────────────────────────────────────────── */
 *, *::before, *::after {
     margin:     0;
     padding:    0;
@@ -131,48 +98,15 @@ html, body {
     backdrop-filter: blur(12px);
 }
 
-/* Hide scrollbar but allow scrolling */
 ::-webkit-scrollbar        { width: 6px; }
 ::-webkit-scrollbar-track  { background: transparent; }
 ::-webkit-scrollbar-thumb  { background: rgba(255,255,255,0.12); border-radius: 3px; }
 
-/* Selection color */
 ::selection {
     background: var(--accent-glow);
     color:      var(--accent);
 }
 
-
-/* ────────────────────────────────────────────────────────────
-   3. BACKGROUND PARTICLES
-   ──────────────────────────────────────────────────────────── */
-.bg-particles {
-    position:       fixed;
-    inset:          0;
-    pointer-events: none;
-    z-index:        0;
-    overflow:       hidden;
-}
-
-.particle {
-    position:          absolute;
-    font-size:         1.4rem;
-    opacity:           0;
-    animation:         floatParticle linear infinite;
-    will-change:       transform, opacity;
-}
-
-@keyframes floatParticle {
-    0%   { transform: translateY(110vh) rotate(0deg);   opacity: 0; }
-    8%   { opacity: 0.07; }
-    90%  { opacity: 0.07; }
-    100% { transform: translateY(-60px) rotate(360deg); opacity: 0; }
-}
-
-
-/* ────────────────────────────────────────────────────────────
-   4. VIEW ROUTING & TRANSITIONS
-   ──────────────────────────────────────────────────────────── */
 .view {
     display:  none;
     position: relative;
@@ -196,10 +130,6 @@ html, body {
     to   { opacity: 1; transform: translateY(0); }
 }
 
-
-/* ────────────────────────────────────────────────────────────
-   5. GLASS CARD
-   ──────────────────────────────────────────────────────────── */
 .glass-card {
     background:            var(--glass);
     border:                1px solid var(--glass-border);
@@ -209,12 +139,6 @@ html, body {
     box-shadow:            var(--glow), var(--shadow-lg);
 }
 
-
-/* ────────────────────────────────────────────────────────────
-   6. BUTTONS
-   ──────────────────────────────────────────────────────────── */
-
-/* Primary: yellow gradient CTA */
 .btn-primary {
     display:         inline-flex;
     align-items:     center;
@@ -253,7 +177,6 @@ html, body {
     border-radius: var(--radius-lg);
 }
 
-/* Secondary: glass style */
 .btn-secondary {
     display:         inline-flex;
     align-items:     center;
@@ -279,7 +202,6 @@ html, body {
     transform:     translateY(-2px);
 }
 
-/* Ghost: text only */
 .btn-ghost {
     display:         inline-flex;
     align-items:     center;
@@ -301,7 +223,6 @@ html, body {
 
 .btn-ghost:hover { color: var(--text); }
 
-/* Back arrow button */
 .btn-back {
     padding:       8px 16px;
     background:    var(--glass);
@@ -321,7 +242,6 @@ html, body {
     border-color: var(--accent);
 }
 
-/* Icon-only button */
 .btn-icon {
     width:         36px;
     height:        36px;
@@ -339,10 +259,6 @@ html, body {
 
 .btn-icon:hover { color: var(--accent); border-color: var(--accent); }
 
-
-/* ────────────────────────────────────────────────────────────
-   7. AUTH VIEW
-   ──────────────────────────────────────────────────────────── */
 .auth-container {
     width:      100%;
     max-width:  440px;
@@ -350,7 +266,6 @@ html, body {
     padding:    44px 36px;
 }
 
-/* Branding */
 .logo-area   { text-align: center; margin-bottom: 32px; }
 .logo-icon   {
     display:  block;
@@ -374,7 +289,6 @@ html, body {
     margin-top: 6px;
 }
 
-/* Tab switcher */
 .tab-switcher {
     display:       flex;
     background:    rgba(255,255,255,0.05);
@@ -402,7 +316,6 @@ html, body {
     color:      var(--accent-text);
 }
 
-/* Auth forms */
 .auth-form              { display: flex; flex-direction: column; gap: 20px; }
 .auth-form.hidden       { display: none; }
 
@@ -487,10 +400,6 @@ html, body {
 
 .btn-loader.hidden { display: none; }
 
-
-/* ────────────────────────────────────────────────────────────
-   8. MENU VIEW
-   ──────────────────────────────────────────────────────────── */
 .menu-container {
     width:           100%;
     max-width:       500px;
@@ -619,10 +528,6 @@ html, body {
 .guest-entry .auth-form.hidden { display: none; }
 .turn-indicator { min-height: 1.2em; text-align: center; color: var(--accent); font-weight: 700; }
 
-
-/* ────────────────────────────────────────────────────────────
-   9. GAME VIEW
-   ──────────────────────────────────────────────────────────── */
 .game-container {
     width:           100%;
     max-width:       580px;
@@ -634,7 +539,6 @@ html, body {
     justify-content: center;
 }
 
-/* HUD */
 .game-header {
     display:     flex;
     align-items: center;
@@ -691,7 +595,6 @@ html, body {
 .score-chip { border-color: rgba(255,215,0,0.4); color: var(--accent); }
 .lives-chip { letter-spacing: 2px; }
 
-/* Timer */
 .timer-bar-container {
     width:         100%;
     height:        7px;
@@ -726,7 +629,6 @@ html, body {
     transition:  color 0.3s;
 }
 
-/* Puzzle area */
 .puzzle-area {
     min-height:      260px;
     display:         flex;
@@ -767,7 +669,6 @@ html, body {
 
 .puzzle-img.hidden { display: none; }
 
-/* Answer section */
 .answer-area {
     display:        flex;
     flex-direction: column;
@@ -847,7 +748,6 @@ kbd {
     font-family:   monospace;
 }
 
-/* Feedback overlay */
 .feedback-overlay {
     position:        fixed;
     inset:           0;
@@ -893,10 +793,6 @@ kbd {
 .feedback-text   { font-size: 1.7rem; font-weight: 800; margin-bottom: 8px; }
 .feedback-points { color: var(--accent); font-size: 1.05rem; font-weight: 600; }
 
-
-/* ────────────────────────────────────────────────────────────
-   10. GAME OVER VIEW
-   ──────────────────────────────────────────────────────────── */
 .gameover-container {
     width:           100%;
     max-width:       500px;
@@ -962,10 +858,6 @@ kbd {
 .admin-message { margin: 0 0 14px; color: var(--text); }
 .admin-error { color: var(--danger); text-align: center; padding: 28px 10px; }
 
-
-/* ────────────────────────────────────────────────────────────
-   11. LEADERBOARD VIEW
-   ──────────────────────────────────────────────────────────── */
 .leaderboard-container {
     width:           100%;
     max-width:       580px;
@@ -1044,10 +936,6 @@ kbd {
 .friend-match-details strong { color: var(--accent); }
 .lb-refresh { display: flex; align-items: center; }
 
-
-/* ────────────────────────────────────────────────────────────
-   12. MODAL
-   ──────────────────────────────────────────────────────────── */
 .modal-overlay {
     position:        fixed;
     inset:           0;
@@ -1136,10 +1024,6 @@ kbd {
     line-height: 1.55;
 }
 
-
-/* ────────────────────────────────────────────────────────────
-   13. ANIMATIONS & KEYFRAMES
-   ──────────────────────────────────────────────────────────── */
 @keyframes bounce {
     0%, 100% { transform: translateY(0); }
     50%       { transform: translateY(-9px); }
@@ -1162,7 +1046,6 @@ kbd {
 .shake        { animation: shake 0.48s ease; }
 .correct-pop  { animation: correctPop 0.3s ease; }
 
-/* Confetti canvas */
 .confetti-canvas {
     position:       fixed;
     inset:          0;
@@ -1170,10 +1053,6 @@ kbd {
     z-index:        500;
 }
 
-
-/* ────────────────────────────────────────────────────────────
-   14. RESPONSIVE
-   ──────────────────────────────────────────────────────────── */
 @media (max-width: 520px) {
     .auth-container   { margin: 12px; padding: 28px 20px; }
     .logo-text        { font-size: 2rem; }

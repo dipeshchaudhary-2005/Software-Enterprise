@@ -2,7 +2,7 @@
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-Session-Token');
+header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -10,15 +10,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/helpers.php';
-ensureDataFiles();
+ensureMongoDatabase();
 
-$username = validateSession($_SERVER['HTTP_X_SESSION_TOKEN'] ?? '');
+$username = validateSession();
 if (!$username || !isAdminUser($username)) {
     http_response_code(403);
     jsonResponse(false, 'Administrator access is required.');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCsrfToken();
     handleAdminAction($username);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -26,10 +27,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     jsonResponse(false, 'Method not allowed.');
 }
 
-$users = readJson(USERS_FILE);
-$guests = readJson(GUESTS_FILE);
-$scores = readJson(SCORES_FILE);
-$friendMatches = readJson(FRIEND_MATCHES_FILE);
+$users = mongoFindAll(USERS_COLLECTION);
+$guests = mongoFindAll(GUESTS_COLLECTION);
+$scores = mongoFindAll(SCORES_COLLECTION);
+$friendMatches = mongoFindAll(FRIEND_MATCHES_COLLECTION);
 usort($scores, fn($a, $b) => ($b['score'] ?? 0) - ($a['score'] ?? 0));
 usort($friendMatches, fn($a, $b) => ($b['timestamp'] ?? 0) - ($a['timestamp'] ?? 0));
 
@@ -93,67 +94,39 @@ function handleAdminAction($adminUsername) {
         jsonResponse(false, 'You cannot manage your own administrator account.');
     }
 
-    $users = readJson(USERS_FILE);
-    $originalUsers = $users;
-    $userIndex = null;
-    foreach ($users as $index => $user) {
-        if (strcasecmp($user['username'] ?? '', $targetUsername) === 0) {
-            $userIndex = $index;
-            break;
-        }
-    }
-    if ($userIndex === null) {
+    $targetUser = mongoFindOne(USERS_COLLECTION, [
+        'username_key' => usernameKey($targetUsername)
+    ]);
+    if ($targetUser === null) {
         http_response_code(404);
         jsonResponse(false, 'Account not found.');
     }
 
-    $targetUser = $users[$userIndex];
     if (isAdminUser($targetUser['username'])) {
         http_response_code(403);
         jsonResponse(false, 'Administrator accounts cannot be blocked or deleted.');
     }
 
     if ($action === 'block' || $action === 'unblock') {
-        $users[$userIndex]['blocked'] = $action === 'block';
-        if (!writeJson(USERS_FILE, $users)) {
+        $result = mongoCollection(USERS_COLLECTION)->updateOne(
+            ['username_key' => usernameKey($targetUser['username'])],
+            ['$set' => ['blocked' => $action === 'block']]
+        );
+        if ($result->getMatchedCount() !== 1) {
             http_response_code(500);
             jsonResponse(false, 'Could not save the account status.');
         }
         jsonResponse(true, $action === 'block' ? 'Account blocked from playing.' : 'Account unblocked.');
     }
 
-    $scores = readJson(SCORES_FILE);
-    $sessions = readJson(SESSIONS_FILE);
-    $friendMatches = readJson(FRIEND_MATCHES_FILE);
-    $usernameToDelete = $targetUser['username'];
-    $updatedScores = array_values(array_filter(
-        $scores,
-        fn($score) => strcasecmp($score['username'] ?? '', $usernameToDelete) !== 0
-    ));
-    $updatedSessions = array_values(array_filter(
-        $sessions,
-        fn($session) => strcasecmp($session['username'] ?? '', $usernameToDelete) !== 0
-    ));
-    $updatedFriendMatches = array_values(array_filter(
-        $friendMatches,
-        fn($match) => strcasecmp($match['username'] ?? '', $usernameToDelete) !== 0
-    ));
-    array_splice($users, $userIndex, 1);
-
-    $scoresSaved = writeJson(SCORES_FILE, $updatedScores);
-    $sessionsSaved = writeJson(SESSIONS_FILE, $updatedSessions);
-    $friendMatchesSaved = writeJson(FRIEND_MATCHES_FILE, $updatedFriendMatches);
-    $usersSaved = writeJson(USERS_FILE, $users);
-    if (!$scoresSaved || !$sessionsSaved || !$friendMatchesSaved || !$usersSaved) {
-        $scoresRestored = writeJson(SCORES_FILE, $scores);
-        $sessionsRestored = writeJson(SESSIONS_FILE, $sessions);
-        $friendMatchesRestored = writeJson(FRIEND_MATCHES_FILE, $friendMatches);
-        $usersRestored = writeJson(USERS_FILE, $originalUsers);
-        $rollbackSucceeded = $scoresRestored && $sessionsRestored
-            && $friendMatchesRestored && $usersRestored;
-        if (!$rollbackSucceeded) {
-            error_log('[admin] Account deletion rollback could not restore all data files.');
-        }
+    $usernameKey = usernameKey($targetUser['username']);
+    mongoCollection(SCORES_COLLECTION)->deleteMany(['username_key' => $usernameKey]);
+    mongoCollection(SESSIONS_COLLECTION)->deleteMany(['username_key' => $usernameKey]);
+    mongoCollection(FRIEND_MATCHES_COLLECTION)->deleteMany(['username_key' => $usernameKey]);
+    $deletedUser = mongoCollection(USERS_COLLECTION)->deleteOne([
+        'username_key' => $usernameKey
+    ]);
+    if ($deletedUser->getDeletedCount() !== 1) {
         http_response_code(500);
         jsonResponse(false, 'Could not delete the account and its related data.');
     }

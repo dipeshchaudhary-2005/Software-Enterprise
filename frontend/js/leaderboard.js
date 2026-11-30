@@ -1,62 +1,19 @@
-/**
- * leaderboard.js — Score Management & Leaderboard Display
- *
- * Handles:
- *   - Saving completed game scores to the PHP backend
- *   - Loading and displaying the global and personal leaderboards
- *   - Fetching per-user stats for the menu screen
- *
- * Interoperability:
- *   All operations communicate with api/leaderboard.php via HTTP/JSON.
- *   The same PHP endpoints could serve a mobile app, desktop app, or any
- *   other client — demonstrating system-neutral interoperability.
- *
- * Virtual Identity:
- *   All save operations are authenticated — the session token links the
- *   score to the user's virtual identity. The 'mine' leaderboard mode
- *   filters scores to the current authenticated user only.
- *
- * Event-driven:
- *   - Tab button click events trigger loadLeaderboard()
- *   - Refresh button click event triggers loadLeaderboard()
- *   - View navigation event (showView('leaderboard')) triggers loadLeaderboard()
- *
- * Author: CIS046-3 Assignment — BananaBrain Game
- * PHP Backend: api/leaderboard.php
- */
-
 'use strict';
 
-// ── State: track which leaderboard tab is currently showing ───────────────────
 let currentLbMode = 'global';
 
-/**
- * Save a completed game's score to the server.
- *
- * Interoperability: HTTP POST to api/leaderboard.php with JSON body.
- * Virtual Identity: token in header ties the score to the user's account.
- *
- * Called by game.js → endGame() after each completed round.
- *
- * @param {number} score   Final score for the round
- * @param {number} correct Number of correct answers
- * @param {number} streak  Best answer streak achieved
- */
 async function saveScore(score, correct, streak) {
-    const token = localStorage.getItem('bb_token');
-    if (!token) {
-        console.warn('[leaderboard] Cannot save score: no session token.');
+    if (currentRole !== 'user') {
+        console.warn('[leaderboard] Cannot save score: no registered player session.');
         return;
     }
 
     try {
-        // Interoperability: HTTP POST with JSON to PHP backend
+
         const response = await fetch('api/leaderboard.php?action=save', {
             method:  'POST',
-            headers: {
-                'Content-Type':    'application/json',
-                'X-Session-Token': token          // Virtual Identity: authenticate request
-            },
+            headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
             body: JSON.stringify({ score, correct, streak })
         });
 
@@ -65,25 +22,22 @@ async function saveScore(score, correct, streak) {
             console.warn('[leaderboard] Score save failed:', data.message);
         }
     } catch (error) {
-        // Non-critical: if this fails the game still works
+
         console.warn('[leaderboard] Could not save score (server unreachable):', error.message);
     }
 }
 
 async function saveFriendMatch(friendName, playerScore, playerCorrect, friendScore, friendCorrect) {
-    const token = localStorage.getItem('bb_token');
-    if (!token) {
-        console.warn('[leaderboard] Cannot save friend match: no session token.');
+    if (currentRole !== 'user') {
+        console.warn('[leaderboard] Cannot save friend match: no registered player session.');
         return;
     }
 
     try {
         const response = await fetch('api/leaderboard.php?action=save-friend', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Session-Token': token
-            },
+            headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
             body: JSON.stringify({ friendName, playerScore, playerCorrect, friendScore, friendCorrect })
         });
         const data = await response.json();
@@ -95,23 +49,9 @@ async function saveFriendMatch(friendName, playerScore, playerCorrect, friendSco
     }
 }
 
-/**
- * Load and render leaderboard entries.
- *
- * Interoperability: HTTP GET to api/leaderboard.php returns JSON array of scores.
- * Virtual Identity: 'mine' mode fetches only the current user's scores.
- *
- * Event-driven: called by:
- *   - Tab button click events (global / my scores tabs)
- *   - Refresh button click event
- *   - showView('leaderboard') navigation event in app.js
- *
- * @param {'global' | 'mine'} mode  Which set of scores to display
- */
 async function loadLeaderboard(mode = 'global') {
     currentLbMode = mode;
 
-    // Update active tab button state
     const tabGlobal = document.getElementById('lb-tab-global');
     const tabMine   = document.getElementById('lb-tab-mine');
     if (tabGlobal) tabGlobal.classList.toggle('active', mode === 'global');
@@ -122,13 +62,10 @@ async function loadLeaderboard(mode = 'global') {
 
     list.innerHTML = '<div class="lb-loading">⏳ Loading scores...</div>';
 
-    const token = localStorage.getItem('bb_token');
-
     try {
-        // Interoperability: HTTP GET to PHP leaderboard endpoint
-        // The 'mode' query param tells the server which dataset to return
+
         const response = await fetch(`api/leaderboard.php?action=get&mode=${mode}`, {
-            headers: { 'X-Session-Token': token || '' }
+            credentials: 'same-origin'
         });
 
         const data = await response.json();
@@ -149,7 +86,6 @@ async function loadLeaderboard(mode = 'global') {
             return;
         }
 
-        // ── Render leaderboard entries ────────────────────────────────────────
         list.innerHTML = '';
 
         (entries || []).forEach((entry, index) => {
@@ -171,7 +107,6 @@ async function loadLeaderboard(mode = 'global') {
                 </div>
             `;
 
-            // Stagger the animation of each entry for a polished effect
             entryEl.style.animationDelay = (index * 0.05) + 's';
             list.appendChild(entryEl);
         });
@@ -206,26 +141,16 @@ async function loadLeaderboard(mode = 'global') {
     }
 }
 
-/**
- * Load the current user's personal stats for the menu screen.
- *
- * Interoperability: HTTP GET to api/leaderboard.php?action=stats
- * Virtual Identity: stats are specific to the authenticated user
- *
- * Updates the menu's best-score, games-played, and global-rank displays.
- */
 async function loadMenuStats() {
-    const token = localStorage.getItem('bb_token');
-    if (!token || !currentUser) return;
+    if (!currentUser || !['user', 'admin'].includes(currentRole)) return;
 
-    // Update the username display in the menu badge
     const usernameEl = document.getElementById('menu-username');
     if (usernameEl) usernameEl.textContent = currentUser;
 
     try {
-        // Interoperability: fetch user stats from PHP backend
+
         const response = await fetch('api/leaderboard.php?action=stats', {
-            headers: { 'X-Session-Token': token }
+            credentials: 'same-origin'
         });
 
         const data = await response.json();
@@ -240,18 +165,11 @@ async function loadMenuStats() {
             if (rankEl)  rankEl.textContent  = data.rank        ? `#${data.rank}`                      : '—';
         }
     } catch (error) {
-        // Stats are non-critical; fail silently
+
         console.warn('[leaderboard] Could not load stats:', error.message);
     }
 }
 
-// ── Utility ───────────────────────────────────────────────────────────────────
-
-/**
- * Escape HTML special characters to prevent XSS when inserting user data into the DOM.
- * @param {string} str
- * @returns {string}
- */
 function escapeHtml(str) {
     return String(str)
         .replace(/&/g,  '&amp;')

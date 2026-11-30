@@ -19,6 +19,13 @@ if errorlevel 1 (
     )
 )
 
+if not defined BB_MONGODB_URI (
+    echo MongoDB is not configured.
+    echo In PowerShell, set BB_MONGODB_URI and BB_MONGODB_DATABASE, then run this file.
+    pause
+    exit /b 1
+)
+
 echo Starting PHP server on http://localhost:8000
 start "BananaBrain PHP Server" "%PHP_EXE%" -S localhost:8000 backend/router.php
 

@@ -1,25 +1,9 @@
 <?php
-/**
- * leaderboard.php - Score Tracking & Global Leaderboard
- *
- * Manages persistent score storage and leaderboard retrieval.
- *
- * Interoperability:
- *   - Receives HTTP POST/GET requests from the JavaScript frontend
- *   - Responds with JSON data consumed by the browser
- *   - Scores are stored in a flat JSON file (scores.json)
- *
- * Virtual Identity:
- *   - All score submissions are tied to an authenticated session
- *   - Users can view their own score history or the global leaderboard
- *
- * Author: CIS046-3 Assignment — BananaBrain Game
- */
 
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-Session-Token');
+header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -27,18 +11,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/helpers.php';
-ensureDataFiles();
+ensureMongoDatabase();
 
-// ---- Determine authenticated user from session token ----
-$token    = $_SERVER['HTTP_X_SESSION_TOKEN'] ?? '';
-$username = validateSession($token);  // null if not logged in
+$username = validateSession();
 
-// ---- Route to action handler ----
 $action = $_GET['action'] ?? '';
 
 switch ($action) {
     case 'save':
-        // Must be authenticated to save a score (Virtual Identity guard)
+
         if (!$username) {
             http_response_code(401);
             jsonResponse(false, 'Unauthorized. Please log in.');
@@ -51,6 +32,7 @@ switch ($action) {
             http_response_code(403);
             jsonResponse(false, 'This account is blocked from playing.');
         }
+        requireCsrfToken();
         handleSaveScore($username);
         break;
 
@@ -67,16 +49,17 @@ switch ($action) {
             http_response_code(403);
             jsonResponse(false, 'This account is blocked from playing.');
         }
+        requireCsrfToken();
         handleSaveFriendMatch($username);
         break;
 
     case 'get':
-        // Public or private leaderboard — auth optional
+
         handleGetScores($username, $_GET['mode'] ?? 'global');
         break;
 
     case 'stats':
-        // Personal stats require authentication
+
         if (!$username) {
             http_response_code(401);
             jsonResponse(false, 'Unauthorized.');
@@ -89,39 +72,30 @@ switch ($action) {
         jsonResponse(false, 'Invalid or missing action parameter.');
 }
 
-// ============================================================
-// SAVE SCORE — Persist a completed game result
-// ============================================================
 function handleSaveScore($username) {
-    // Decode JSON body from JavaScript frontend
+
     $body   = json_decode(file_get_contents('php://input'), true);
     $score  = max(0, intval($body['score']   ?? 0));
     $correct = max(0, intval($body['correct'] ?? 0));
     $streak = max(0, intval($body['streak']  ?? 0));
 
-    // Append new score entry to scores file
-    $scores   = readJson(SCORES_FILE);
-    $scores[] = [
+    mongoCollection(SCORES_COLLECTION)->insertOne([
         'username' => $username,
+        'username_key' => usernameKey($username),
         'score'    => $score,
         'correct'  => $correct,
         'streak'   => $streak,
-        'date'     => date('d M Y'),          // e.g. "30 Oct 2026"
+        'date'     => date('d M Y'),
         'timestamp'=> time()
-    ];
-    writeJson(SCORES_FILE, $scores);
+    ]);
 
-    // ---- Update user's aggregate stats ----
-    $users = readJson(USERS_FILE);
-    foreach ($users as &$user) {
-        if ($user['username'] === $username) {
-            $user['games_played'] = ($user['games_played'] ?? 0) + 1;
-            $user['best_score']   = max($user['best_score'] ?? 0, $score);
-            break;
-        }
-    }
-    unset($user); // Break reference
-    writeJson(USERS_FILE, $users);
+    mongoCollection(USERS_COLLECTION)->updateOne(
+        ['username_key' => usernameKey($username)],
+        [
+            '$inc' => ['games_played' => 1],
+            '$max' => ['best_score' => $score]
+        ]
+    );
 
     jsonResponse(true, 'Score saved successfully.', ['score' => $score]);
 }
@@ -152,19 +126,19 @@ function handleSaveFriendMatch($username) {
     }
 
     $playerName = $username;
-    foreach (readJson(USERS_FILE) as $user) {
-        if (strcasecmp($user['username'] ?? '', $username) === 0) {
-            $playerName = $user['display_name'] ?? $user['username'];
-            break;
-        }
+    $user = mongoFindOne(USERS_COLLECTION, [
+        'username_key' => usernameKey($username)
+    ]);
+    if ($user !== null) {
+        $playerName = $user['display_name'] ?? $user['username'];
     }
     $winner = $playerScore === $friendScore
         ? 'Draw'
         : ($playerScore > $friendScore ? $playerName : trim($friendName));
 
-    $matches = readJson(FRIEND_MATCHES_FILE);
-    $matches[] = [
+    mongoCollection(FRIEND_MATCHES_COLLECTION)->insertOne([
         'username' => $username,
+        'username_key' => usernameKey($username),
         'player_name' => $playerName,
         'friend_name' => trim($friendName),
         'player_score' => $playerScore,
@@ -174,32 +148,27 @@ function handleSaveFriendMatch($username) {
         'winner' => $winner,
         'date' => date('d M Y'),
         'timestamp' => time()
-    ];
-    if (!writeJson(FRIEND_MATCHES_FILE, $matches)) {
-        http_response_code(500);
-        jsonResponse(false, 'Could not save the friend match.');
-    }
+    ]);
 
     jsonResponse(true, 'Friend match saved.', ['winner' => $winner]);
 }
 
-// ============================================================
-// GET SCORES — Retrieve leaderboard entries
-// ============================================================
 function handleGetScores($currentUser, $mode) {
-    $scores = readJson(SCORES_FILE);
+    $scores = $mode === 'mine' && $currentUser
+        ? mongoFindAll(SCORES_COLLECTION, ['username_key' => usernameKey($currentUser)])
+        : mongoFindAll(SCORES_COLLECTION);
 
     if ($mode === 'mine') {
-        // Filter to only the authenticated user's scores (Virtual Identity: personal data)
+
         if (!$currentUser) {
             jsonResponse(false, 'Login required to view your scores.');
         }
         $scores = array_values(array_filter(
             $scores,
-            fn($s) => $s['username'] === $currentUser
+            fn($s) => usernameKey($s['username'] ?? '') === usernameKey($currentUser)
         ));
     } else {
-        // Global leaderboard: deduplicate to keep only each user's best score
+
         $bestPerUser = [];
         foreach ($scores as $s) {
             $u = $s['username'];
@@ -210,13 +179,11 @@ function handleGetScores($currentUser, $mode) {
         $scores = array_values($bestPerUser);
     }
 
-    // Sort by score descending
     usort($scores, fn($a, $b) => $b['score'] - $a['score']);
 
-    // Return top 50 entries
     $entries = array_slice($scores, 0, 50);
     $usersByName = [];
-    foreach (readJson(USERS_FILE) as $user) {
+    foreach (mongoFindAll(USERS_COLLECTION) as $user) {
         $usersByName[strtolower($user['username'])] = $user['display_name'] ?? $user['username'];
     }
     foreach ($entries as &$entry) {
@@ -226,10 +193,9 @@ function handleGetScores($currentUser, $mode) {
 
     $friendMatches = [];
     if ($mode === 'mine' && $currentUser) {
-        $friendMatches = array_values(array_filter(
-            readJson(FRIEND_MATCHES_FILE),
-            fn($match) => strcasecmp($match['username'] ?? '', $currentUser) === 0
-        ));
+        $friendMatches = mongoFindAll(FRIEND_MATCHES_COLLECTION, [
+            'username_key' => usernameKey($currentUser)
+        ]);
         usort($friendMatches, fn($a, $b) => ($b['timestamp'] ?? 0) - ($a['timestamp'] ?? 0));
         $friendMatches = array_slice($friendMatches, 0, 50);
     }
@@ -237,28 +203,19 @@ function handleGetScores($currentUser, $mode) {
     jsonResponse(true, 'OK', ['entries' => $entries, 'friendMatches' => $friendMatches]);
 }
 
-// ============================================================
-// GET STATS — Personal stats for the menu screen
-// ============================================================
 function handleGetStats($username) {
-    // Get user record for games_played and best_score
-    $users    = readJson(USERS_FILE);
-    $userData = null;
-    foreach ($users as $u) {
-        if ($u['username'] === $username) {
-            $userData = $u;
-            break;
-        }
-    }
 
-    // Calculate global rank (position on leaderboard by best score)
-    $scores      = readJson(SCORES_FILE);
+    $userData = mongoFindOne(USERS_COLLECTION, [
+        'username_key' => usernameKey($username)
+    ]);
+
+    $scores      = mongoFindAll(SCORES_COLLECTION);
     $bestPerUser = [];
     foreach ($scores as $s) {
         $u = $s['username'];
         $bestPerUser[$u] = max($bestPerUser[$u] ?? 0, $s['score']);
     }
-    arsort($bestPerUser); // Sort highest score first
+    arsort($bestPerUser);
 
     $rank = null;
     $pos  = 1;
@@ -273,6 +230,6 @@ function handleGetStats($username) {
     jsonResponse(true, 'OK', [
         'bestScore'   => $userData['best_score']   ?? 0,
         'gamesPlayed' => $userData['games_played'] ?? 0,
-        'rank'        => $rank   // null if no scores yet
+        'rank'        => $rank
     ]);
 }

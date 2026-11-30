@@ -2,7 +2,7 @@
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-Session-Token');
+header('Access-Control-Allow-Headers: Content-Type, X-CSRF-Token');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -10,37 +10,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/helpers.php';
-ensureDataFiles();
+ensureMongoDatabase();
 
-$username = validateSession($_SERVER['HTTP_X_SESSION_TOKEN'] ?? '');
+$username = validateSession();
 if (!$username) {
     http_response_code(401);
     jsonResponse(false, 'Log in to manage your profile.');
 }
 
-$users = readJson(USERS_FILE);
-$userIndex = null;
-foreach ($users as $index => $user) {
-    if (strcasecmp($user['username'] ?? '', $username) === 0) {
-        $userIndex = $index;
-        break;
-    }
-}
-if ($userIndex === null) {
+$user = mongoFindOne(USERS_COLLECTION, [
+    'username_key' => usernameKey($username)
+]);
+if ($user === null) {
     http_response_code(404);
     jsonResponse(false, 'Account not found.');
 }
 
 $avatarDirectory = DATA_DIR . '/avatars';
-$avatarFile = $users[$userIndex]['avatar_file'] ?? '';
+$avatarFile = $user['avatar_file'] ?? '';
 $validAvatarFile = preg_match('/^[a-f0-9]{24}\.(jpg|png|webp)$/', $avatarFile) === 1;
 $avatarPath = $validAvatarFile ? $avatarDirectory . '/' . $avatarFile : '';
 $action = $_GET['action'] ?? '';
 
 if ($action === 'get' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     jsonResponse(true, 'Profile loaded.', [
-        'username' => $users[$userIndex]['username'],
-        'displayName' => $users[$userIndex]['display_name'] ?? $users[$userIndex]['username'],
+        'username' => $user['username'],
+        'displayName' => $user['display_name'] ?? $user['username'],
         'hasAvatar' => $avatarPath !== '' && is_file($avatarPath)
     ]);
 }
@@ -63,6 +58,7 @@ if ($action !== 'update' || $_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(400);
     jsonResponse(false, 'Invalid profile action or request method.');
 }
+requireCsrfToken();
 
 $displayName = trim($_POST['displayName'] ?? '');
 $displayNameLength = preg_match_all('/./us', $displayName);
@@ -104,12 +100,23 @@ if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] !== UPLOAD_ERR_NO_FIL
     }
 }
 
-$users[$userIndex]['display_name'] = $displayName;
+$update = ['$set' => ['display_name' => $displayName]];
 if ($newAvatarPath !== '') {
-    $users[$userIndex]['avatar_file'] = $newAvatarFile;
+    $update['$set']['avatar_file'] = $newAvatarFile;
 }
-$encodedUsers = json_encode($users, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-if ($encodedUsers === false || @file_put_contents(USERS_FILE, $encodedUsers, LOCK_EX) === false) {
+try {
+    $result = mongoCollection(USERS_COLLECTION)->updateOne(
+        ['username_key' => usernameKey($username)],
+        $update
+    );
+} catch (MongoDB\Driver\Exception\Exception $exception) {
+    if ($newAvatarPath !== '' && is_file($newAvatarPath)) {
+        @unlink($newAvatarPath);
+    }
+    throw $exception;
+}
+
+if ($result->getMatchedCount() !== 1) {
     if ($newAvatarPath !== '' && is_file($newAvatarPath)) {
         @unlink($newAvatarPath);
     }
