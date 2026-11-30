@@ -23,3 +23,6 @@ desktop.ini
 # PHP logs
 *.log
 php_error.log
+
+# Installed PHP dependencies
+/vendor/

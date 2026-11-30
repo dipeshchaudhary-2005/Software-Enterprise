@@ -1,87 +1,42 @@
-/**
- * auth.js — Virtual Identity Module (Client-Side)
- *
- * Manages the user's digital identity from the browser's perspective:
- *   - Registration: sends user credentials to PHP backend → receives session token
- *   - Login:        verifies identity → receives session token
- *   - Logout:       invalidates token on both client and server
- *   - Session check: on page load, restores identity from localStorage token
- *
- * Virtual Identity implementation:
- *   The session token is stored in localStorage (client-side persistence).
- *   localStorage is analogous to a persistent cookie: it survives page reloads
- *   but lives only in the user's browser. On every API request, the token is
- *   sent in the 'X-Session-Token' HTTP header.
- *
- * Interoperability:
- *   All communication with the PHP backend is via the Fetch API using HTTP
- *   with JSON payloads. This allows any client (browser, mobile, Postman) to
- *   communicate with the same PHP endpoints.
- *
- * Event-driven:
- *   - 'DOMContentLoaded' event triggers session restoration on page load
- *   - Form 'submit' events trigger handleLogin() and handleRegister()
- *   - Button 'click' event triggers togglePassword()
- *
- * Author: CIS046-3 Assignment — BananaBrain Game
- * PHP Backend: api/auth.php
- */
-
 'use strict';
 
-// ── Global state ──────────────────────────────────────────────────────────────
-// currentUser holds the username of the authenticated user, or null if not logged in.
-// This is set after a successful login/register/session-check.
 let currentUser = null;
 let currentRole = null;
 let currentDisplayName = null;
 
-// ── Constants ─────────────────────────────────────────────────────────────────
-const SESSION_KEY = 'bb_token'; // localStorage key for the session token
 const GUEST_KEY = 'bb_guest_name';
 
-// ── Event: DOMContentLoaded ───────────────────────────────────────────────────
-// This event fires once the HTML document is fully parsed.
-// We use it to check if the user already has a stored session (persistent identity).
-// Event-driven programming: the browser fires this event; our handler responds.
+localStorage.removeItem('bb_token');
+
+function csrfHeaders(headers = {}) {
+    const match = document.cookie.match(/(?:^|;\s*)bb_csrf=([^;]+)/);
+    if (!match) return headers;
+    return { ...headers, 'X-CSRF-Token': decodeURIComponent(match[1]) };
+}
+
 document.addEventListener('DOMContentLoaded', checkExistingSession);
 
-/**
- * On page load: check if a valid session token exists in localStorage.
- * If valid → restore the registered identity and go to the menu.
- * Otherwise restore an active guest session or show the login screen.
- *
- * This is the entry point for session persistence (Virtual Identity).
- */
 async function checkExistingSession() {
-    const token = localStorage.getItem(SESSION_KEY);
-
-    if (!token) {
-        restoreGuestOrShowAuth();
-        return;
-    }
-
     try {
-        // Interoperability: HTTP GET to PHP backend with token in custom header
+
         const response = await fetch('api/auth.php?action=check', {
-            headers: { 'X-Session-Token': token }
+            credentials: 'same-origin'
         });
 
         const data = await response.json();
 
-        if (data.success) {
-            // Token is valid — restore virtual identity
+        if (response.ok && data.success) {
+
             currentUser = data.username;
             currentRole = data.role || 'user';
             currentDisplayName = data.displayName || data.username;
             showAuthenticatedHome();
         } else {
-            // Token expired or invalid — clean up and show login
-            localStorage.removeItem(SESSION_KEY);
+
             restoreGuestOrShowAuth();
         }
     } catch (error) {
-        // Network error or PHP server not running
+
         console.warn('[auth] Session check failed:', error.message);
         showView('auth');
     }
@@ -153,7 +108,7 @@ function toggleGuestForm() {
     if (!form.classList.contains('hidden')) input.focus();
 }
 
-function startGuest(event) {
+async function startGuest(event) {
     event.preventDefault();
     const name = document.getElementById('guest-name').value.trim();
     const errorEl = document.getElementById('guest-error');
@@ -166,8 +121,37 @@ function startGuest(event) {
         return;
     }
 
+    let sessionResponse;
+    let sessionData;
+    try {
+        sessionResponse = await fetch('api/auth.php?action=check', {
+            credentials: 'same-origin'
+        });
+        sessionData = await sessionResponse.json();
+    } catch (error) {
+        // Guest play remains available in static previews without the PHP backend.
+        console.warn('[auth] Could not check for a registered session before guest mode:', error);
+    }
+
+    if (sessionResponse && sessionResponse.ok && sessionData && sessionData.success) {
+        try {
+            const response = await fetch('api/auth.php?action=logout', {
+                method: 'POST',
+                headers: csrfHeaders(),
+                credentials: 'same-origin'
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || `Server returned HTTP ${response.status}`);
+            }
+        } catch (error) {
+            showErrorMsg(errorEl, 'Could not start guest mode. Please try again.');
+            console.error('[auth] Could not clear the registered session for guest mode:', error);
+            return;
+        }
+    }
+
     sessionStorage.setItem(GUEST_KEY, name);
-    localStorage.removeItem(SESSION_KEY);
     currentUser = name;
     currentRole = 'guest';
     currentDisplayName = name;
@@ -185,12 +169,6 @@ function toggleFriendName() {
     nameGroup.classList.toggle('hidden', !isFriendMode);
 }
 
-/**
- * Switch between Login and Register tabs.
- *
- * Event-driven: called by the tab button onclick handlers.
- * @param {'login' | 'register'} tab
- */
 function switchTab(tab) {
     const loginForm    = document.getElementById('form-login');
     const registerForm = document.getElementById('form-register');
@@ -199,32 +177,20 @@ function switchTab(tab) {
 
     const isLogin = tab === 'login';
 
-    // Toggle form visibility
     loginForm.classList.toggle('hidden', !isLogin);
     registerForm.classList.toggle('hidden', isLogin);
 
-    // Toggle active tab button
     tabLogin.classList.toggle('active', isLogin);
     tabRegister.classList.toggle('active', !isLogin);
 
-    // Update ARIA attributes for accessibility
     tabLogin.setAttribute('aria-selected', String(isLogin));
     tabRegister.setAttribute('aria-selected', String(!isLogin));
 
     clearAllErrors();
 }
 
-/**
- * Handle the login form submission.
- *
- * Event-driven: triggered by the form's 'submit' event.
- * Interoperability: sends JSON to api/auth.php via HTTP POST.
- * Virtual Identity: stores the returned session token in localStorage.
- *
- * @param {SubmitEvent} event
- */
 async function handleLogin(event) {
-    event.preventDefault(); // Stop default form submission behaviour
+    event.preventDefault();
     clearAllErrors();
 
     const username  = document.getElementById('login-username').value.trim();
@@ -232,7 +198,6 @@ async function handleLogin(event) {
     const errorEl   = document.getElementById('login-error');
     const submitBtn = document.getElementById('btn-login');
 
-    // Basic client-side validation
     if (!username || !password) {
         showErrorMsg(errorEl, 'Please enter your username and password.');
         return;
@@ -241,20 +206,17 @@ async function handleLogin(event) {
     setLoading(submitBtn, true);
 
     try {
-        // Interoperability: HTTP POST with JSON body to PHP auth endpoint
+
         const response = await fetch('api/auth.php?action=login', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
             body:    JSON.stringify({ username, password })
         });
 
         const data = await response.json();
 
         if (data.success) {
-            // ── Virtual Identity: store session token in localStorage ──
-            // The token acts like a cookie — it persists across page loads
-            // and is sent with every subsequent API request.
-            localStorage.setItem(SESSION_KEY, data.token);
             sessionStorage.removeItem(GUEST_KEY);
             currentUser = data.username;
             currentRole = data.role || 'user';
@@ -272,14 +234,6 @@ async function handleLogin(event) {
     }
 }
 
-/**
- * Handle the registration form submission.
- *
- * Event-driven: triggered by the form's 'submit' event.
- * Virtual Identity: creates a new digital identity on the server.
- *
- * @param {SubmitEvent} event
- */
 async function handleRegister(event) {
     event.preventDefault();
     clearAllErrors();
@@ -290,7 +244,6 @@ async function handleRegister(event) {
     const errorEl   = document.getElementById('reg-error');
     const submitBtn = document.getElementById('btn-register');
 
-    // Client-side validation before hitting the server
     if (!username || !password) {
         showErrorMsg(errorEl, 'Please fill in all fields.');
         return;
@@ -311,18 +264,17 @@ async function handleRegister(event) {
     setLoading(submitBtn, true);
 
     try {
-        // Interoperability: HTTP POST to PHP registration endpoint
+
         const response = await fetch('api/auth.php?action=register', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
             body:    JSON.stringify({ username, password })
         });
 
         const data = await response.json();
 
         if (data.success) {
-            // Store session token (Virtual Identity established)
-            localStorage.setItem(SESSION_KEY, data.token);
             sessionStorage.removeItem(GUEST_KEY);
             currentUser = data.username;
             currentRole = data.role || 'user';
@@ -340,30 +292,22 @@ async function handleRegister(event) {
     }
 }
 
-/**
- * Log the user out.
- *
- * Event-driven: triggered by the logout button's click event.
- * Virtual Identity: destroys the client-side token AND notifies the PHP server
- * to invalidate the server-side session record.
- */
 async function handleLogout() {
-    const token = localStorage.getItem(SESSION_KEY);
-
-    if (token) {
+    if (currentRole === 'user' || currentRole === 'admin') {
         try {
-            // Notify PHP server to destroy the session record
-            // Interoperability: HTTP GET with token in custom header
-            await fetch('api/auth.php?action=logout', {
-                headers: { 'X-Session-Token': token }
+            const response = await fetch('api/auth.php?action=logout', {
+                method: 'POST',
+                headers: csrfHeaders(),
+                credentials: 'same-origin'
             });
-        } catch (e) {
-            // If the server is unreachable, still log out client-side
-            console.warn('[auth] Server logout failed (offline?), clearing local session.');
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || `Server returned HTTP ${response.status}`);
+            }
+        } catch (error) {
+            console.error('[auth] Server logout failed; keeping the session active:', error);
+            return;
         }
-
-        // Destroy client-side virtual identity
-        localStorage.removeItem(SESSION_KEY);
     }
 
     currentUser = null;
@@ -374,12 +318,6 @@ async function handleLogout() {
     showView('auth');
 }
 
-// ── Helper: Toggle password field visibility ───────────────────────────────────
-/**
- * Toggle the type of a password input between 'password' and 'text'.
- * Event-driven: called by the eye button's onclick.
- * @param {string} inputId
- */
 function togglePassword(inputId) {
     const input = document.getElementById(inputId);
     if (input) {
@@ -387,7 +325,6 @@ function togglePassword(inputId) {
     }
 }
 
-// ── Helper: Show error messages ────────────────────────────────────────────────
 function showErrorMsg(el, message) {
     if (!el) return;
     el.textContent = message;
@@ -404,7 +341,6 @@ function clearAllErrors() {
     });
 }
 
-// ── Helper: Button loading state ───────────────────────────────────────────────
 function setLoading(button, isLoading) {
     if (!button) return;
     button.disabled = isLoading;

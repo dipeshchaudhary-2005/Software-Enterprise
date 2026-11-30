@@ -8,17 +8,35 @@ Built with: **HTML5 · CSS3 · Vanilla JavaScript · PHP 8**
 
 ## How to Run
 
-1. Install **PHP 8 or later** with the cURL extension enabled. The browser also needs an internet connection to retrieve puzzles from the external Banana API.
-2. Double-click **`start-server.bat`**. It starts the PHP server and opens the game in your browser automatically. If you prefer to run the server yourself:
+1. Install **PHP 8.1 or later** with the cURL and MongoDB extensions, and install Composer.
+2. Create a MongoDB Atlas database user and allow your current IP in Atlas **Network Access**.
+3. In PowerShell, from the project root, set the Atlas URI and database name before starting the server:
    ```
-   php -S localhost:8000 backend/router.php
+   $env:BB_MONGODB_URI = 'mongodb+srv://<db_user>:<url_encoded_password>@<cluster-host>/'
+   $env:BB_MONGODB_DATABASE = 'bananabrain'
+   .\start-server.bat
    ```
-3. Open your browser and visit: **http://localhost:8000**
+   Keep the URI private; do not put it in JavaScript or commit it. The URI is only available to processes started from that PowerShell window.
+4. Open your browser and visit: **http://localhost:8000**
+
+Install project dependencies from the project root with `composer install`. If Composer is not on PATH, use the Composer PHAR installed for this Windows account:
+
+```
+& 'C:\xampp\php\php.exe' "$env:LOCALAPPDATA\Composer\composer.phar" install
+```
+
+To import data from the previous JSON-file version, configure the same environment variables and run this from the project root:
+
+```
+& 'C:\xampp\php\php.exe' backend\migrate-json-to-mongodb.php
+```
+
+The migration keeps the JSON files unchanged and is safe to rerun.
 
 ### Where things go
 
 - **`frontend/`** contains everything that makes up the part you see and use in your browser: the page, styles, and game scripts.
-- **`backend/`** contains the PHP server, API endpoints, and private player data. The backend handles accounts, scores, profiles, and puzzle requests.
+- **`backend/`** contains the PHP server and API endpoints. MongoDB Atlas stores accounts, sessions, scores, guests, and friend matches; profile avatar files remain local.
 - **`README.md`**, **`start-server.bat`**, and **`.gitignore`** stay at the project root. The launcher starts PHP using the backend router, which connects the frontend to the backend.
 
 ### Admin account setup
@@ -54,20 +72,16 @@ Banana Api/
 ├── backend/                # Server functionality (runs with PHP)
 │   ├── router.php          # Connects browser pages/assets to PHP API; protects private data
 │   ├── api/
-│   │   ├── helpers.php     # Shared utilities: JSON storage and sessions
+│   │   ├── helpers.php     # Shared MongoDB connection, collections, and sessions
 │   │   ├── auth.php        # Registration, login, logout, and session checks
 │   │   ├── banana.php      # Puzzle API proxy and validation
 │   │   ├── guests.php      # Records names and completed games for guest players
 │   │   ├── profile.php     # Registered-user profile and avatar operations
 │   │   ├── leaderboard.php # Score saving and statistics
 │   │   └── admin.php       # Admin-only account and score overview
-│   └── data/               # Private storage, created automatically by PHP
-│       ├── users.json      # User accounts and password hashes
-│       ├── sessions.json   # Active login sessions
-│       ├── scores.json     # Saved scores
-│       ├── guests.json     # Guest player names and completed game counts
-│       ├── friend_matches.json # Registered players' friend-match results
-│       ├── avatars/        # Uploaded profile pictures
+│   ├── migrate-json-to-mongodb.php # Imports data from the previous JSON storage
+│   └── data/
+│       ├── avatars/        # Uploaded profile pictures (local file storage)
 │       └── .htaccess       # Additional protection for Apache hosting
 │
 ├── start-server.bat        # One-click PHP server launcher
@@ -135,17 +149,18 @@ Events used in this project:
 The PHP proxy requests the API's base64 image response and returns it as an image data URI, avoiding broken or inaccessible third-party image-host URLs. When PHP is unavailable (for example, in a static preview), the browser tries the official HTTPS API directly.
 
 ### 4. Virtual Identity
-- **Registration:** Username + BCRYPT-hashed password stored in `backend/data/users.json`
+- **Registration:** Username + BCRYPT-hashed password stored in the MongoDB `users` collection
 - **Login:** `password_verify()` checks the submitted password against the stored hash
 - **Session token:** Generated using `random_bytes(32)` (64-character hex representation of 256 bits of random data)
-- **Client storage:** Token stored in `localStorage` (analogous to a persistent cookie)
-- **Authenticated requests:** Token sent in `X-Session-Token` HTTP header
-- **Logout:** Token removed from both `localStorage` (client) and `sessions.json` (server)
+- **Session cookie:** Token is stored in an `HttpOnly`, `SameSite=Lax` cookie and is not readable by JavaScript
+- **Authenticated requests:** The browser sends the cookie automatically on same-origin requests; state-changing requests also include a CSRF token
+- **Logout:** The MongoDB session is invalidated and the browser's session and CSRF cookies are expired
 - **Session expiry:** 24-hour TTL enforced server-side
+- **Transport security:** Cookies are marked `Secure` on HTTPS deployments; local HTTP development does not set that flag
 - **Guest identity:** Display name stored in browser `sessionStorage`; guests do not receive an account or leaderboard score.
 - **Admin identity:** Provisioned from private server environment variables; the API verifies the admin role for dashboard access.
 
-The prototype uses JSON files rather than a database. Session tokens are stored in browser `localStorage`, not in cookies; a production deployment should use HTTPS and review its session-storage and deployment security.
+MongoDB Atlas stores application records in separate collections. The session token is never exposed to frontend JavaScript or stored in `localStorage`. Legacy JSON files are not used after migration; the optional migration script imports them without deleting them.
 
 ---
 
@@ -154,6 +169,7 @@ The prototype uses JSON files rather than a database. Session tokens are stored 
 | Source | Used For | Reference in Code |
 |---|---|---|
 | Banana API by Marc Conrad | Puzzle images and solutions | `backend/api/banana.php`, `frontend/js/game.js` |
+| MongoDB PHP Library | Atlas database connection and collection operations | `backend/api/helpers.php`, `composer.json` |
 | PHP password_hash docs | BCRYPT password hashing | `backend/api/auth.php` |
 | PHP random_bytes docs | Secure session token generation | `backend/api/helpers.php` |
 | Google Fonts — Outfit | Typography | `frontend/index.html` |

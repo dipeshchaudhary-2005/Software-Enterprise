@@ -9,7 +9,7 @@ async function loadAdminDashboard() {
 
     try {
         const response = await fetch('api/admin.php', {
-            headers: { 'X-Session-Token': localStorage.getItem('bb_token') || '' }
+            credentials: 'same-origin'
         });
         const data = await response.json();
         if (!response.ok || !data.success) {
@@ -109,10 +109,8 @@ async function handleAdminActionClick(event) {
     try {
         const response = await fetch('api/admin.php', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Session-Token': localStorage.getItem('bb_token') || ''
-            },
+            headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
             body: JSON.stringify({ action, username })
         });
         const data = await response.json();

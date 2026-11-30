@@ -8,7 +8,6 @@
 
     <title>BananaBrain 🍌 | Math Puzzle Game</title>
 
-    <!-- Google Fonts: Outfit — modern, rounded, premium feel -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -19,32 +18,20 @@
 
 <button id="theme-toggle" class="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Switch to light mode" title="Switch theme">☀️ Light</button>
 
-<!-- Floating banana/math background particles (decorative) -->
-<div class="bg-particles" id="bgParticles" aria-hidden="true"></div>
-
-<!-- ================================================================
-     AUTH VIEW — Login & Registration
-     Virtual Identity: Users create or verify their digital identity here.
-     Event-driven: form 'submit' events trigger handleLogin / handleRegister
-     ================================================================ -->
 <section id="view-auth" class="view active" aria-label="Authentication">
     <div class="auth-container glass-card">
 
-        <!-- Logo / Branding -->
         <div class="logo-area">
             <span class="logo-icon" aria-hidden="true">🍌</span>
             <h1 class="logo-text">BananaBrain</h1>
             <p class="logo-sub">The ultimate math puzzle challenge</p>
         </div>
 
-        <!-- Tab Switcher: Login / Register -->
         <div class="tab-switcher" role="tablist">
             <button id="tab-login"    class="tab-btn active" role="tab" aria-selected="true"  onclick="switchTab('login')">Login</button>
             <button id="tab-register" class="tab-btn"        role="tab" aria-selected="false" onclick="switchTab('register')">Register</button>
         </div>
 
-        <!-- LOGIN FORM -->
-        <!-- Event-driven: 'submit' event fires handleLogin() -->
         <form id="form-login" class="auth-form" onsubmit="handleLogin(event)" novalidate>
             <div class="form-group">
                 <label for="login-username">Username</label>
@@ -59,7 +46,7 @@
                     <input type="password" id="login-password" name="password"
                            placeholder="Enter your password"
                            autocomplete="current-password" required>
-                    <!-- Event-driven: click event toggles password visibility -->
+
                     <button type="button" class="toggle-pw" onclick="togglePassword('login-password')" aria-label="Toggle password visibility">👁</button>
                 </div>
             </div>
@@ -82,8 +69,6 @@
             </form>
         </div>
 
-        <!-- REGISTER FORM -->
-        <!-- Event-driven: 'submit' event fires handleRegister() -->
         <form id="form-register" class="auth-form hidden" onsubmit="handleRegister(event)" novalidate>
             <div class="form-group">
                 <label for="reg-username">Choose a Username</label>
@@ -117,14 +102,9 @@
     </div>
 </section>
 
-<!-- ================================================================
-     MAIN MENU VIEW
-     Shows user stats and navigation options
-     ================================================================ -->
 <section id="view-menu" class="view" aria-label="Main Menu">
     <div class="menu-container">
 
-        <!-- User identity badge -->
         <div class="user-badge glass-card">
             <span id="menu-avatar-placeholder" class="user-avatar" aria-hidden="true">🍌</span>
             <img id="menu-avatar" class="user-avatar-image hidden" alt="Your profile picture">
@@ -155,7 +135,6 @@
             </div>
         </form>
 
-        <!-- Hero section -->
         <div class="menu-hero">
             <svg class="hero-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="4" y="3" width="16" height="18" rx="2"></rect>
@@ -165,7 +144,6 @@
             <p class="hero-sub">Solve banana math puzzles and top the global leaderboard!</p>
         </div>
 
-        <!-- Player stats panel -->
         <div class="menu-stats glass-card" aria-label="Your statistics">
             <div class="stat-item">
                 <span class="stat-val" id="stat-best">—</span>
@@ -195,9 +173,8 @@
             </div>
         </div>
 
-        <!-- Navigation actions -->
         <div class="menu-actions">
-            <!-- Event-driven: click fires startGame() -->
+
             <button class="btn-primary btn-large" id="btn-play" onclick="openDifficultyPicker()">🎮 Play Now</button>
             <button class="btn-secondary" id="btn-leaderboard-nav" onclick="showView('leaderboard')">🏆 Leaderboard</button>
             <button class="btn-secondary hidden" id="btn-admin-nav" onclick="showView('admin')">🛡️ Admin Dashboard</button>
@@ -207,17 +184,11 @@
     </div>
 </section>
 
-<!-- ================================================================
-     GAME VIEW — Core gameplay
-     Event-driven: timer events, keyboard events, click events all control game flow
-     Interoperability: puzzle images fetched from external Banana API via PHP proxy
-     ================================================================ -->
 <section id="view-game" class="view" aria-label="Game">
     <div class="game-container">
 
-        <!-- HUD: Header bar -->
         <div class="game-header">
-            <!-- Event-driven: click fires quitGame() -->
+
             <button class="btn-back" id="btn-quit" onclick="quitGame()" aria-label="Quit game">← Quit</button>
             <div class="game-info" aria-label="Game status">
                 <div class="info-chip lives-chip" aria-label="Lives remaining">
@@ -242,25 +213,22 @@
         </div>
         <div class="turn-indicator" id="game-turn-indicator" aria-live="polite"></div>
 
-        <!-- Timer bar — fills/depletes via setInterval timer events -->
         <div class="timer-bar-container" aria-label="Time remaining" role="progressbar" aria-valuemin="0" aria-valuemax="30">
             <div class="timer-bar" id="timer-bar"></div>
         </div>
         <div class="timer-text" id="timer-text" aria-live="polite">30s</div>
 
-        <!-- Puzzle image area — image fetched via PHP proxy (interoperability) -->
         <div class="puzzle-area glass-card" id="puzzle-area" aria-label="Banana math puzzle">
             <div class="puzzle-loading" id="puzzle-loading">
                 <div class="spinner" aria-hidden="true"></div>
                 <p>Fetching puzzle from Banana API...</p>
             </div>
-            <!-- Image loaded from external API via PHP proxy (interoperability) -->
+
             <img id="puzzle-image"
                  class="puzzle-img hidden"
                  alt="Banana math puzzle — find the missing number (0 to 9)" />
         </div>
 
-        <!-- Answer input section -->
         <div class="answer-area">
             <p class="answer-label">What is the missing number? <span class="answer-range">(0 – 9)</span></p>
             <div class="answer-input-group">
@@ -268,7 +236,7 @@
                        placeholder="?" min="0" max="9"
                        aria-label="Your answer"
                        autocomplete="off" inputmode="numeric">
-                <!-- Event-driven: click fires submitAnswer() -->
+
                 <button class="btn-submit" id="btn-submit" onclick="submitAnswer()" disabled>
                     Submit ✓
                 </button>
@@ -276,8 +244,6 @@
             <p class="answer-hint">Press <kbd>Enter</kbd> to submit quickly</p>
         </div>
 
-        <!-- Feedback overlay (correct / wrong / timeout) -->
-        <!-- Event-driven: shown in response to submitAnswer() or handleTimeout() -->
         <div class="feedback-overlay hidden" id="feedback-overlay" role="dialog" aria-modal="true" aria-label="Answer feedback">
             <div class="feedback-card" id="feedback-card">
                 <div class="feedback-icon" id="feedback-icon" aria-hidden="true"></div>
@@ -289,10 +255,6 @@
     </div>
 </section>
 
-<!-- ================================================================
-     GAME OVER VIEW
-     Displays final score and invites replay or leaderboard view
-     ================================================================ -->
 <section id="view-gameover" class="view" aria-label="Game Over">
     <div class="gameover-container">
         <div class="gameover-icon" id="gameover-icon" aria-hidden="true">🎯</div>
@@ -323,9 +285,6 @@
     </div>
 </section>
 
-<!-- ================================================================
-     ADMIN DASHBOARD — Server-authorized account and score overview
-     ================================================================ -->
 <section id="view-admin" class="view" aria-label="Admin Dashboard">
     <div class="admin-container">
         <div class="lb-header">
@@ -368,39 +327,28 @@
     </div>
 </div>
 
-<!-- ================================================================
-     LEADERBOARD VIEW
-     Shows global rankings and personal score history
-     Interoperability: data fetched from PHP backend via fetch()
-     Virtual Identity: scores are tied to logged-in username
-     ================================================================ -->
 <section id="view-leaderboard" class="view" aria-label="Leaderboard">
     <div class="leaderboard-container">
         <div class="lb-header">
             <button class="btn-back" onclick="showView('menu')" aria-label="Back to menu">← Back</button>
             <h2 class="lb-title">🏆 Leaderboard</h2>
             <div class="lb-refresh">
-                <!-- Event-driven: click fires loadLeaderboard() -->
+
                 <button class="btn-icon" onclick="loadLeaderboard(currentLbMode)" title="Refresh" aria-label="Refresh leaderboard">↻</button>
             </div>
         </div>
 
-        <!-- Tab switcher: Global / My Scores -->
         <div class="lb-tabs" role="tablist">
             <button id="lb-tab-global" class="tab-btn active" role="tab" onclick="loadLeaderboard('global')">🌍 Global</button>
             <button id="lb-tab-mine"   class="tab-btn"        role="tab" onclick="loadLeaderboard('mine')">👤 My Scores</button>
         </div>
 
-        <!-- Score entries rendered by leaderboard.js -->
         <div class="lb-list" id="lb-list" aria-live="polite">
             <div class="lb-loading">Loading scores...</div>
         </div>
     </div>
 </section>
 
-<!-- ================================================================
-     HOW TO PLAY MODAL
-     ================================================================ -->
 <div class="modal-overlay hidden" id="how-to-play-modal"
      role="dialog" aria-modal="true" aria-label="How to play"
      onclick="closeModal()">
@@ -421,19 +369,14 @@
     </div>
 </div>
 
-<!-- Confetti canvas (correct answer celebration) -->
 <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
-<!-- ================================================================
-     JavaScript Modules (loaded in dependency order)
-     Event-driven: each module registers event listeners on DOM elements
-     ================================================================ -->
-<script src="/js/auth.js"></script>        <!-- Virtual Identity: login/register/logout -->
-<script src="/js/profile.js"></script>     <!-- Registered player profile and avatar -->
-<script src="/js/leaderboard.js"></script>  <!-- Score management -->
-<script src="/js/admin.js"></script>       <!-- Role-protected admin dashboard -->
-<script src="/js/game.js"></script>         <!-- Core game loop (event-driven) -->
-<script src="/js/app.js"></script>          <!-- Router & global utilities -->
+<script src="/js/auth.js"></script>
+<script src="/js/profile.js"></script>
+<script src="/js/leaderboard.js"></script>
+<script src="/js/admin.js"></script>
+<script src="/js/game.js"></script>
+<script src="/js/app.js"></script>
 
 </body>
 </html>

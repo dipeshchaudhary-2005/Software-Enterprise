@@ -20,30 +20,28 @@ function toggleProfileEditor(forceOpen) {
 
 async function loadProfile() {
     const username = currentUser;
-    const token = localStorage.getItem('bb_token');
-    if (!username || !token || !['user', 'admin'].includes(currentRole)) return;
+    if (!username || !['user', 'admin'].includes(currentRole)) return;
 
     try {
         const response = await fetch('api/profile.php?action=get', {
-            headers: { 'X-Session-Token': token }
+            credentials: 'same-origin'
         });
         const data = await response.json();
         if (!response.ok || !data.success) {
             throw new Error(data.message || `Server returned HTTP ${response.status}`);
         }
-        if (currentUser !== username || localStorage.getItem('bb_token') !== token
-            || !['user', 'admin'].includes(currentRole)) return;
+        if (currentUser !== username || !['user', 'admin'].includes(currentRole)) return;
 
         currentDisplayName = data.displayName;
         document.getElementById('menu-username').textContent = currentDisplayName;
         document.getElementById('profile-display-name').value = currentDisplayName;
-        await loadProfileAvatar(data.hasAvatar, username, token);
+        await loadProfileAvatar(data.hasAvatar, username);
     } catch (error) {
         console.error('[profile] Could not load profile:', error);
     }
 }
 
-async function loadProfileAvatar(hasAvatar, username, token) {
+async function loadProfileAvatar(hasAvatar, username) {
     if (profileAvatarUrl) {
         URL.revokeObjectURL(profileAvatarUrl);
         profileAvatarUrl = null;
@@ -62,14 +60,13 @@ async function loadProfileAvatar(hasAvatar, username, token) {
     if (!hasAvatar) return;
 
     const response = await fetch('api/profile.php?action=avatar', {
-        headers: { 'X-Session-Token': token }
+        credentials: 'same-origin'
     });
     if (!response.ok) {
         throw new Error(`Could not load profile picture (HTTP ${response.status}).`);
     }
     const imageUrl = URL.createObjectURL(await response.blob());
-    if (currentUser !== username || localStorage.getItem('bb_token') !== token
-        || !['user', 'admin'].includes(currentRole)) {
+    if (currentUser !== username || !['user', 'admin'].includes(currentRole)) {
         URL.revokeObjectURL(imageUrl);
         return;
     }
@@ -147,7 +144,8 @@ async function saveProfile(event) {
     try {
         const response = await fetch('api/profile.php?action=update', {
             method: 'POST',
-            headers: { 'X-Session-Token': localStorage.getItem('bb_token') || '' },
+            headers: csrfHeaders(),
+            credentials: 'same-origin',
             body: new FormData(form)
         });
         const data = await response.json();

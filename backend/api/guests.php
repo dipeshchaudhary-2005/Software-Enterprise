@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/helpers.php';
-ensureDataFiles();
+ensureMongoDatabase();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -42,28 +42,20 @@ foreach ($playerNames as $name) {
     $validatedNames[strtolower($name)] = $name;
 }
 
-$guests = readJson(GUESTS_FILE);
 $now = date('c');
-foreach ($validatedNames as $key => $name) {
-    $found = false;
-    foreach ($guests as &$guest) {
-        if (strtolower($guest['player_name']) === $key) {
-            $guest['games_played'] = (int) ($guest['games_played'] ?? 0) + 1;
-            $guest['last_played'] = $now;
-            $found = true;
-            break;
-        }
-    }
-    unset($guest);
-
-    if (!$found) {
-        $guests[] = [
-            'player_name' => $name,
-            'games_played' => 1,
-            'last_played' => $now
-        ];
-    }
+foreach ($validatedNames as $nameKey => $name) {
+    mongoCollection(GUESTS_COLLECTION)->updateOne(
+        ['player_name_key' => $nameKey],
+        [
+            '$inc' => ['games_played' => 1],
+            '$set' => ['last_played' => $now],
+            '$setOnInsert' => [
+                'player_name' => $name,
+                'player_name_key' => $nameKey
+            ]
+        ],
+        ['upsert' => true]
+    );
 }
 
-writeJson(GUESTS_FILE, $guests);
 jsonResponse(true, 'Guest players recorded.');
