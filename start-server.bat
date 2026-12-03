@@ -20,6 +20,13 @@ if errorlevel 1 (
 )
 
 if not defined BB_MONGODB_URI (
+    for /f "tokens=2,*" %%A in ('reg query "HKCU\Environment" /v BB_MONGODB_URI 2^>nul') do set "BB_MONGODB_URI=%%B"
+)
+if not defined BB_MONGODB_DATABASE (
+    for /f "tokens=2,*" %%A in ('reg query "HKCU\Environment" /v BB_MONGODB_DATABASE 2^>nul') do set "BB_MONGODB_DATABASE=%%B"
+)
+
+if not defined BB_MONGODB_URI (
     echo MongoDB is not configured.
     echo In PowerShell, set BB_MONGODB_URI and BB_MONGODB_DATABASE, then run this file.
     pause
@@ -30,9 +37,9 @@ echo Starting PHP server on http://localhost:8000
 start "BananaBrain PHP Server" "%PHP_EXE%" -S localhost:8000 backend/router.php
 
 for /L %%i in (1,1,20) do (
-    curl.exe --silent --fail http://localhost:8000/ >nul 2>&1
+    curl.exe --silent --fail --max-time 2 http://localhost:8000/ >nul 2>&1
     if not errorlevel 1 goto server_ready
-    timeout /t 1 /nobreak >nul
+    ping.exe -n 2 127.0.0.1 >nul 2>&1
 )
 
 echo The server did not start. Check the BananaBrain PHP Server window for errors.

@@ -25,14 +25,6 @@ Install project dependencies from the project root with `composer install`. If C
 & 'C:\xampp\php\php.exe' "$env:LOCALAPPDATA\Composer\composer.phar" install
 ```
 
-To import data from the previous JSON-file version, configure the same environment variables and run this from the project root:
-
-```
-& 'C:\xampp\php\php.exe' backend\migrate-json-to-mongodb.php
-```
-
-The migration keeps the JSON files unchanged and is safe to rerun.
-
 ### Where things go
 
 - **`frontend/`** contains everything that makes up the part you see and use in your browser: the page, styles, and game scripts.
@@ -79,7 +71,6 @@ Banana Api/
 │   │   ├── profile.php     # Registered-user profile and avatar operations
 │   │   ├── leaderboard.php # Score saving and statistics
 │   │   └── admin.php       # Admin-only account and score overview
-│   ├── migrate-json-to-mongodb.php # Imports data from the previous JSON storage
 │   └── data/
 │       ├── avatars/        # Uploaded profile pictures (local file storage)
 │       └── .htaccess       # Additional protection for Apache hosting
