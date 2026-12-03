@@ -1,4 +1,5 @@
 <?php
+// Claude assistance was used in developing this file.
 
 define('DATA_DIR', __DIR__ . '/../data');
 define('USERS_COLLECTION', 'users');
@@ -9,6 +10,7 @@ define('FRIEND_MATCHES_COLLECTION', 'friend_matches');
 define('SESSION_COOKIE_NAME', 'bb_session');
 define('CSRF_COOKIE_NAME', 'bb_csrf');
 
+// MongoDB PHP Library documentation: https://www.mongodb.com/docs/php-library/current/
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
 function mongoDatabase() {
@@ -168,6 +170,7 @@ function jsonResponse($success, $message, $extra = []) {
 }
 
 function createSession($username) {
+    // PHP random_bytes documentation: https://www.php.net/manual/en/function.random-bytes.php
     $token = bin2hex(random_bytes(32));
     $key = usernameKey($username);
     $sessions = mongoCollection(SESSIONS_COLLECTION);
@@ -226,6 +229,7 @@ function clearSessionCookies() {
 }
 
 function requireCsrfToken() {
+    // Session and authentication guidance: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
     // Browsers attach session cookies automatically, so mutations need this separate token.
     $cookieToken = $_COOKIE[CSRF_COOKIE_NAME] ?? '';
     $headerToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';

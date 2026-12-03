@@ -1,3 +1,4 @@
+// Claude assistance was used in developing this file.
 'use strict';
 
 let gameState = null;
@@ -206,6 +207,7 @@ async function fetchBananaPuzzle() {
     const headers = isGuest ? { 'X-Guest-Name': currentUser || '' } : {};
 
     try {
+        // Fetch API documentation: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API
         const response = await fetch('api/banana.php', {
             headers,
             credentials: 'same-origin',
@@ -224,6 +226,7 @@ async function fetchBananaPuzzle() {
     }
 
     try {
+        // Banana API documentation: https://marcconrad.com/uob/banana/doc.php
         const response = await fetch('https://marcconrad.com/uob/banana/api.php?out=json&base64=yes', {
             cache: 'no-store'
         });

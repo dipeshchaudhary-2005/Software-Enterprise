@@ -1,3 +1,4 @@
+// Claude assistance was used in developing this file.
 'use strict';
 
 let currentLbMode = 'global';
@@ -10,6 +11,7 @@ async function saveScore(score, correct, streak) {
 
     try {
 
+        // Fetch API documentation: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API
         const response = await fetch('api/leaderboard.php?action=save', {
             method:  'POST',
             headers: csrfHeaders({ 'Content-Type': 'application/json' }),

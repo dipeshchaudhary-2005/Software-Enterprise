@@ -1,4 +1,5 @@
 <?php
+// Claude assistance was used in developing this file.
 
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
@@ -47,6 +48,7 @@ function handleRegister() {
         jsonResponse(false, 'That username is already taken. Please choose another.');
     }
 
+    // PHP password_hash documentation: https://www.php.net/manual/en/function.password-hash.php
     $passwordHash = password_hash($password, PASSWORD_BCRYPT);
 
     $user = [

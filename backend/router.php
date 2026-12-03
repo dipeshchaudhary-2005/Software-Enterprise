@@ -1,4 +1,5 @@
 <?php
+// Claude assistance was used in developing this file.
 $requestPath = rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/');
 $requestPath = str_replace('\\', '/', $requestPath);
 $projectRoot = dirname(__DIR__);

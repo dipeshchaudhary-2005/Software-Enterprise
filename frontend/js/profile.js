@@ -1,3 +1,4 @@
+// Claude assistance was used in developing this file.
 'use strict';
 
 let profileAvatarUrl = null;

@@ -1,4 +1,5 @@
 <?php
+// Claude assistance was used in developing this file.
 
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
@@ -31,6 +32,7 @@ if (!$username && ($guestName === '' || $guestLength === false || $guestLength >
     jsonResponse(false, 'Enter a valid guest name or log in to play.');
 }
 
+// Banana API documentation: https://marcconrad.com/uob/banana/doc.php
 $bananaApiUrl = 'https://marcconrad.com/uob/banana/api.php?out=json&base64=yes';
 
 $curlHandle = curl_init();

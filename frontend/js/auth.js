@@ -1,3 +1,4 @@
+// Claude assistance was used in developing this file.
 'use strict';
 
 let currentUser = null;
@@ -19,6 +20,7 @@ document.addEventListener('DOMContentLoaded', checkExistingSession);
 async function checkExistingSession() {
     try {
 
+        // Fetch API documentation: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API
         const response = await fetch('api/auth.php?action=check', {
             credentials: 'same-origin'
         });
