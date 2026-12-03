@@ -25,14 +25,6 @@ Install project dependencies from the project root with `composer install`. If C
 & 'C:\xampp\php\php.exe' "$env:LOCALAPPDATA\Composer\composer.phar" install
 ```
 
-To import data from the previous JSON-file version, configure the same environment variables and run this from the project root:
-
-```
-& 'C:\xampp\php\php.exe' backend\migrate-json-to-mongodb.php
-```
-
-The migration keeps the JSON files unchanged and is safe to rerun.
-
 ### Where things go
 
 - **`frontend/`** contains everything that makes up the part you see and use in your browser: the page, styles, and game scripts.
@@ -79,10 +71,14 @@ Banana Api/
 │   │   ├── profile.php     # Registered-user profile and avatar operations
 │   │   ├── leaderboard.php # Score saving and statistics
 │   │   └── admin.php       # Admin-only account and score overview
-│   ├── migrate-json-to-mongodb.php # Imports data from the previous JSON storage
 │   └── data/
-│       ├── avatars/        # Uploaded profile pictures (local file storage)
-│       └── .htaccess       # Additional protection for Apache hosting
+│       ├── avatars/            # Uploaded profile pictures (local file storage)
+│       ├── .htaccess           # Additional protection for Apache hosting
+│       ├── friend_matches.json # Legacy data file; not read by the current API
+│       ├── guests.json         # Legacy data file; not read by the current API
+│       ├── scores.json         # Legacy data file; not read by the current API
+│       ├── sessions.json       # Legacy data file; not read by the current API
+│       └── users.json          # Legacy data file; not read by the current API
 │
 ├── start-server.bat        # One-click PHP server launcher
 ├── README.md               # Project guide
@@ -104,9 +100,9 @@ Banana Api/
 ## Four Themes Addressed
 
 ### 1. Version Control
-- Code is organised into separate modules (`auth.js`, `game.js`, `leaderboard.js`, `app.js` on the frontend; `auth.php`, `banana.php`, `leaderboard.php`, `helpers.php` on the backend)
-- Each module has a **single responsibility** — this is analogous to components in a version-controlled repository
-- The repository has `main` and `feature/play-with-friend` branches. The feature branch contains the same-device alternating two-player mode; guests are restricted to single-player.
+- Git tracks changes to the project. The repository has `main` and `feature/play-with-friend` branches; the feature branch includes the same-device alternating two-player mode, while guests are restricted to single-player.
+- Frontend and backend code is divided into modules, which helps keep related responsibilities organized. This is code organization, while Git branches and commits track changes to that code.
+- In the video, show the actual branch and commit history and explain how you used it to develop and integrate the friend-play feature.
 
 ### 2. Event-Driven Programming
 Events used in this project:
@@ -146,7 +142,7 @@ Events used in this project:
 **Protocols used:** HTTP between the local browser and PHP server; HTTPS from PHP to the external API; JSON for API messages; cURL and Fetch API as HTTP clients.
 **External API:** Banana API by Marc Conrad — https://marcconrad.com/uob/banana/doc.php
 
-The PHP proxy requests the API's base64 image response and returns it as an image data URI, avoiding broken or inaccessible third-party image-host URLs. When PHP is unavailable (for example, in a static preview), the browser tries the official HTTPS API directly.
+The PHP proxy requests the API's base64 image response, validates it, and returns it as an image data URI. If the API instead returns an approved HTTPS image URL, the proxy accepts that URL. If the PHP proxy is unavailable, guest play tries the official HTTPS API directly; registered-player requests require the PHP proxy.
 
 ### 4. Virtual Identity
 - **Registration:** Username + BCRYPT-hashed password stored in the MongoDB `users` collection
@@ -160,7 +156,7 @@ The PHP proxy requests the API's base64 image response and returns it as an imag
 - **Guest identity:** Display name stored in browser `sessionStorage`; guests do not receive an account or leaderboard score.
 - **Admin identity:** Provisioned from private server environment variables; the API verifies the admin role for dashboard access.
 
-MongoDB Atlas stores application records in separate collections. The session token is never exposed to frontend JavaScript or stored in `localStorage`. Legacy JSON files are not used after migration; the optional migration script imports them without deleting them.
+MongoDB Atlas stores application records in separate collections. The session token is never exposed to frontend JavaScript or stored in `localStorage`. The JSON files listed in `backend/data/` are legacy files and are not read by the current API; this project does not include a migration script. Uploaded profile pictures are stored locally in `backend/data/avatars/`.
 
 ---
 
@@ -173,7 +169,7 @@ MongoDB Atlas stores application records in separate collections. The session to
 | PHP password_hash docs | BCRYPT password hashing | `backend/api/auth.php` |
 | PHP random_bytes docs | Secure session token generation | `backend/api/helpers.php` |
 | Google Fonts — Outfit | Typography | `frontend/index.html` |
-| OWASP Authentication Cheat Sheet | Security practices | `backend/api/auth.php` (comment) |
+| OWASP Authentication Cheat Sheet | Authentication and session guidance | `backend/api/helpers.php` (comment) |
 | MDN Web Docs — Fetch API | HTTP requests from JavaScript | `frontend/js/auth.js`, `frontend/js/game.js`, `frontend/js/leaderboard.js` |
 
 ---
@@ -183,6 +179,6 @@ MongoDB Atlas stores application records in separate collections. The session to
 This project was produced for CIS046-3 Software For Enterprise at the University of Bedfordshire.
 
 - The Banana API is provided by Marc Conrad (University of Bedfordshire)
-- PHP, JavaScript, HTML and CSS examples from MDN Web Docs were referenced
-- AI coding tools were used for code-structure assistance, as permitted by the assignment brief; disclose tool use in the format required by the module.
-- All external sources are referenced in comments within the source code
+- MDN Web Docs Fetch API documentation is cited alongside the JavaScript API requests
+- Claude assisted with `frontend/js/auth.js`, `frontend/js/leaderboard.js`, `frontend/js/game.js`, `frontend/js/profile.js`, and all PHP files in `backend/`. File-level comments identify these AI-assisted files; the remaining frontend source files were written by the author.
+- External resources and documentation are listed above and cited in comments near their use in the source code.
